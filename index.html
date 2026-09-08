@@ -315,7 +315,8 @@
     <div class="form-row">
       <div class="form-group">
         <label>¿Quién la recomendó?</label>
-        <input type="text" id="fRecommender" placeholder="Nombre (opcional)"/>
+        <input type="text" id="fRecommender" placeholder="Nombre (opcional)" list="recommenderList" autocomplete="off"/>
+        <datalist id="recommenderList"></datalist>
       </div>
       <div class="form-group">
         <label>Enlace</label>
@@ -667,6 +668,11 @@ function renderCards(){
 // ══════════════════════════════════════════════
 // CATEGORY FORM SELECT
 // ══════════════════════════════════════════════
+function populateRecommenderList(){
+  const names = [...new Set(db.items.map(i=>i.recommender).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
+  const dl = document.getElementById('recommenderList');
+  dl.innerHTML = names.map(n=>`<option value="${n}">`).join('');
+}
 function buildCategorySelect(selectedId){
   const sel=document.getElementById('fCategory');
   sel.innerHTML=db.categories.map(c=>`<option value="${c.id}" ${c.id===selectedId?'selected':''}>${c.emoji} ${c.label}</option>`).join('');
@@ -700,6 +706,7 @@ function openAddModal(){
   buildGenrePicker([]);
   buildTopicsPicker([]);
   document.getElementById('fRecommender').value='';
+  populateRecommenderList();
   document.getElementById('fLink').value='';
   document.getElementById('sPending').checked=true;
   document.getElementById('fSeenDate').value='';
@@ -723,6 +730,7 @@ function openEditModal(id){
     document.getElementById(bt==='audiolibro'?'bAudio':'bBook').checked=true;
   }
   document.getElementById('fRecommender').value=item.recommender||'';
+  populateRecommenderList();
   document.getElementById('fLink').value=item.link||'';
   document.getElementById(item.status==='seen'?'sSeen':'sPending').checked=true;
   document.getElementById('fSeenDate').value=item.seenDate||'';
