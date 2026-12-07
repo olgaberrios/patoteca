@@ -183,6 +183,23 @@
   .topic-stat-row{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--orange-pale);border-radius:var(--radius-sm);border:1px solid var(--orange-mid);margin-bottom:6px}
   .topic-stat-name{font-size:13px;font-weight:700;color:var(--text)}
   .topic-stat-num{font-family:var(--font-title);font-size:20px;color:var(--orange-dark)}
+  /* Búsquedas + barra de categoría */
+  .catbar{background:var(--orange);padding:10px 16px 12px;display:flex;gap:8px;align-items:center}
+  .cat-select{flex:1;min-width:0;padding:9px 34px 9px 14px;border-radius:24px;border:none;background:#fff;font-family:var(--font-body);font-size:15px;font-weight:800;color:var(--orange-darker);appearance:none;outline:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23C85E00' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
+  .filters-btn{flex-shrink:0;padding:9px 16px;border-radius:24px;border:none;background:rgba(255,255,255,.25);color:#fff;font-family:var(--font-body);font-size:14px;font-weight:800;cursor:pointer}
+  .filters-btn.has{background:#fff;color:var(--orange-darker)}
+  .sortbar{background:var(--orange-pale);padding:8px 16px;display:flex;gap:6px;align-items:center;border-bottom:2px solid var(--orange-mid)}
+  .card-search{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;padding-top:7px;border-top:1px dashed var(--orange-mid);font-size:12px;color:var(--text-light);font-weight:700}
+  .card-search .none-found{margin-left:auto;font-weight:600;font-style:italic}
+  .fold{border:2px solid var(--orange-mid);border-radius:var(--radius-sm);background:var(--orange-pale);margin-bottom:16px;overflow:hidden}
+  .fold-head{width:100%;display:flex;align-items:center;gap:8px;padding:11px 14px;background:none;border:none;cursor:pointer;font-family:var(--font-body);font-size:14px;font-weight:800;color:var(--text);text-align:left}
+  .fold-head .sum{margin-left:auto;font-size:12px;font-weight:600;color:var(--text-light)}
+  .fold-body{padding:2px 14px 12px;border-top:1px dashed var(--orange-mid)}
+  .srch-row{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px;font-weight:700}
+  .srch-row .nm{flex:1}
+  .srch-row select{width:auto;padding:6px 10px;border-radius:20px;font-size:13px}
+  .srch-row .dt{font-size:11px;color:var(--text-light);font-weight:600}
+  .site-cats{width:100%;margin-top:6px}
   /* Toast */
   .toast{position:fixed;bottom:calc(90px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%) translateY(20px);background:var(--orange-darker);color:white;padding:10px 20px;border-radius:20px;font-size:14px;font-weight:700;opacity:0;transition:all .3s;z-index:300;white-space:nowrap;pointer-events:none}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
@@ -228,9 +245,17 @@
   <div id="syncStatus" class="sync-status"></div>
 </header>
 
-<div class="tabs-wrapper" id="tabsWrapper"></div>
+<div class="catbar">
+  <select class="cat-select" id="catSelect" onchange="setCategory(this.value)" aria-label="Categoría"></select>
+  <button class="filters-btn" id="filtersBtn" onclick="toggleFilters()">Filtros</button>
+</div>
+<div class="sortbar">
+  <button class="sort-btn active" data-sort="date" onclick="setSort('date',this)">🕐 Reciente</button>
+  <button class="sort-btn" data-sort="alpha" onclick="setSort('alpha',this)">🔤 A–Z</button>
+  <button class="sort-btn" data-sort="genre" onclick="setSort('genre',this)">🎭 Género</button>
+</div>
 
-<div class="filters-bar">
+<div class="filters-bar" id="filtersPanel" style="display:none">
   <div class="filter-group">
     <span class="filter-label">Estado</span>
     <select class="filter-select" id="filterStatus" onchange="renderCards()">
@@ -260,6 +285,7 @@
       <option value="">Todos</option>
       <option value="libro">📕 Libro</option>
       <option value="audiolibro">🎧 Audiolibro</option>
+      <option value="autora">✍️ Autora</option>
     </select>
   </div>
   <div class="filter-group">
@@ -269,11 +295,15 @@
     </select>
   </div>
   <div class="filter-group">
-    <span class="filter-label">Orden</span>
-    <button class="sort-btn active" data-sort="date" onclick="setSort('date',this)">🕐 Reciente</button>
-    <button class="sort-btn" data-sort="alpha" onclick="setSort('alpha',this)">🔤 A–Z</button>
-    <button class="sort-btn" data-sort="genre" onclick="setSort('genre',this)">🎭 Género</button>
+    <span class="filter-label">Búsquedas</span>
+    <select class="filter-select" id="filterSearch" onchange="renderCards()">
+      <option value="">Todas</option>
+      <option value="sin">❔ Falta buscar en algún sitio</option>
+      <option value="nada">❌ No está en ningún sitio</option>
+      <option value="si">✅ Disponible o 📌 reservada</option>
+    </select>
   </div>
+  <div class="filter-group"><button class="sort-btn" onclick="clearFilters()">✕ Limpiar filtros</button></div>
 </div>
 
 <main>
@@ -330,6 +360,8 @@
         <label for="bBook" class="pending-lbl">📕 Libro</label>
         <input type="radio" name="fBookType" id="bAudio" value="audiolibro"/>
         <label for="bAudio" class="watching-lbl">🎧 Audiolibro</label>
+        <input type="radio" name="fBookType" id="bAutora" value="autora"/>
+        <label for="bAutora" class="paused-lbl">✍️ Autora</label>
       </div>
     </div>
     <div class="form-group">
@@ -360,6 +392,10 @@
     <div class="form-group">
       <label>Notas</label>
       <textarea id="fNote" placeholder="De qué trata, dónde la escuchaste, lo que quieras…"></textarea>
+    </div>
+    <div class="fold" id="searchFold">
+      <button type="button" class="fold-head" onclick="toggleSearchFold()"><span>🔎 Dónde lo he buscado</span><span class="sum" id="searchSummary"></span><span id="searchArrow">▾</span></button>
+      <div class="fold-body" id="searchBody" style="display:none"></div>
     </div>
     <div class="btn-row">
       <button class="btn-secondary" onclick="closeModal('itemModal')">Cancelar</button>
@@ -407,6 +443,15 @@
       <div style="display:flex;gap:8px;margin-top:10px">
         <input type="text" id="newGenreLabel" placeholder="Nuevo género…" style="flex:1;padding:8px;border-radius:8px;border:2px solid var(--orange-mid);font-family:var(--font-body);font-size:14px"/>
         <button class="btn-sm" onclick="addGenre()">＋ Añadir</button>
+      </div>
+    </div>
+    <div class="settings-section">
+      <h3>🔎 Sitios de búsqueda</h3>
+      <div class="manage-list" id="siteManageList"></div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <input type="text" id="newSiteEmoji" placeholder="🔖" style="width:50px;padding:8px;border-radius:8px;border:2px solid var(--orange-mid);font-size:16px;text-align:center"/>
+        <input type="text" id="newSiteLabel" placeholder="Nuevo sitio (Filmin, Kindle…)" style="flex:1;padding:8px;border-radius:8px;border:2px solid var(--orange-mid);font-family:var(--font-body);font-size:14px"/>
+        <button class="btn-sm" onclick="addSite()">＋ Añadir</button>
       </div>
     </div>
     <div class="settings-section">
@@ -468,8 +513,14 @@ let db = {
   categories: [...DEFAULT_CATEGORIES],
   genres: [...DEFAULT_GENRES],
   topics: [...DEFAULT_TOPICS],
+  sites: [
+    {id:'bib',emoji:'🏛️',name:'Biblioteca',cats:['pelis','series','libros','anime','docus','comics','cine_clasico']},
+    {id:'aud',emoji:'🎧',name:'Audible',cats:['libros']}
+  ],
   settings: {token:'',gistId:''}
 };
+const SEARCH_ICON = {no:'❌',yes:'✅',hold:'📌'};
+const SEARCH_LABEL = {none:'❔ Sin buscar',no:'❌ No está',yes:'✅ Disponible',hold:'📌 Reservado'};
 let currentCategory = 'all';
 let currentSort = 'date';
 let editingId = null;
@@ -486,9 +537,8 @@ function loadLocal(){
     db.categories = saved.categories || db.categories;
     db.genres = saved.genres || db.genres;
     db.topics = saved.topics || db.topics;
-    const existingTitles = new Set((saved.items||[]).map(i=>normalizeTitle(i.title)));
-    const seedItems = SEED_ITEMS.filter(i=>!existingTitles.has(normalizeTitle(i.title)));
-    db.items = [...(saved.items||[]), ...seedItems];
+    db.sites = saved.sites || db.sites;
+    db.items = saved.items || [];
   }catch(e){ db.items = SEED_ITEMS; } }
   else { db.items = SEED_ITEMS; }
 }
@@ -523,11 +573,13 @@ async function loadFromGist(){
       const remoteItems = remote.items || [];
       // Merge: añade ítems locales que no estén en remoto (por si se añadieron offline)
       const remoteKeys = new Set(remoteItems.map(i=>normalizeTitle(i.title)));
-      const localOnly = db.items.filter(i=>!remoteKeys.has(normalizeTitle(i.title)));
+      const seedIds = new Set(SEED_ITEMS.map(s=>s.id));
+      const localOnly = db.items.filter(i=>!remoteKeys.has(normalizeTitle(i.title)) && !seedIds.has(i.id));
       db.items = [...remoteItems, ...localOnly];
       if(remote.categories) db.categories = remote.categories;
       if(remote.genres) db.genres = remote.genres;
       if(remote.topics) db.topics = remote.topics;
+      if(remote.sites) db.sites = remote.sites;
       saveLocal(); renderAll();
       // Si había ítems locales nuevos, súbelos también
       if(localOnly.length > 0){
@@ -554,7 +606,7 @@ async function pushGist(){
   const r=await fetch(`https://api.github.com/gists/${db.settings.gistId}`,{method:'PATCH',headers:{Authorization:'token '+db.settings.token,'Content-Type':'application/json'},body:JSON.stringify({files:{[GIST_FILENAME]:{content:gistContent()}}})});
   if(!r.ok)throw new Error('No se pudo subir ('+r.status+')');
 }
-function gistContent(){ return JSON.stringify({items:db.items,categories:db.categories,genres:db.genres,topics:db.topics},null,2); }
+function gistContent(){ return JSON.stringify({items:db.items,categories:db.categories,genres:db.genres,topics:db.topics,sites:db.sites},null,2); }
 async function testGistConnection(){
   const token=document.getElementById('sToken').value.trim();
   const gistId=document.getElementById('sGistId').value.trim();
@@ -573,17 +625,52 @@ function setSyncStatus(msg){document.getElementById('syncStatus').textContent=ms
 // RENDER
 // ══════════════════════════════════════════════
 function renderAll(){ renderTabs(); renderCards(); renderFilters(); }
+let formSearch = {};
 
-const HIDDEN_TABS = ['docus','cine_clasico'];
 function renderTabs(){
-  const w=document.getElementById('tabsWrapper');
-  let html=`<button class="tab-btn ${currentCategory==='all'?'active':''}" onclick="setCategory('all')">🐤 Todos <span class="tab-badge">${db.items.length}</span></button>`;
+  const sel=document.getElementById('catSelect');
+  let html=`<option value="all" ${currentCategory==='all'?'selected':''}>🐤 Todas (${db.items.length})</option>`;
   for(const cat of db.categories){
-    if(HIDDEN_TABS.includes(cat.id)) continue;
     const cnt=db.items.filter(i=>i.category===cat.id).length;
-    html+=`<button class="tab-btn ${currentCategory===cat.id?'active':''}" onclick="setCategory('${cat.id}')">${cat.emoji} ${cat.label} <span class="tab-badge">${cnt}</span></button>`;
+    html+=`<option value="${cat.id}" ${currentCategory===cat.id?'selected':''}>${cat.emoji} ${cat.label} (${cnt})</option>`;
   }
-  w.innerHTML=html;
+  sel.innerHTML=html;
+}
+function toggleFilters(){
+  const p=document.getElementById('filtersPanel');
+  p.style.display = p.style.display==='none' ? 'flex' : 'none';
+}
+function clearFilters(){
+  ['filterStatus','filterGenre','filterTopic','filterBookType','filterRecommender','filterSearch'].forEach(id=>{ document.getElementById(id).value=''; });
+  renderCards();
+}
+function updateFiltersCount(){
+  const ids=['filterStatus','filterGenre','filterTopic','filterRecommender','filterSearch'];
+  if(currentCategory==='libros') ids.push('filterBookType');
+  const n=ids.filter(id=>document.getElementById(id).value).length;
+  const b=document.getElementById('filtersBtn');
+  b.textContent = n ? `Filtros (${n})` : 'Filtros';
+  b.classList.toggle('has', n>0);
+}
+
+// ── Búsquedas por sitio ──
+function sitesFor(cat){ return db.sites.filter(s=>(s.cats||[]).includes(cat)); }
+function searchState(item,siteId){ return item.busquedas?.[siteId]?.[0] || 'none'; }
+function passSearchFilter(item,f){
+  if(!f) return true;
+  const ss=sitesFor(item.category).map(s=>searchState(item,s.id));
+  if(f==='sin') return !['seen','abandoned'].includes(item.status) && ss.some(x=>x==='none');
+  if(f==='nada') return ss.length>0 && ss.every(x=>x==='no');
+  if(f==='si') return ss.some(x=>x==='yes'||x==='hold');
+  return true;
+}
+function searchLine(item){
+  if(['seen','abandoned'].includes(item.status)) return '';
+  const sites=sitesFor(item.category);
+  const done=sites.filter(s=>searchState(item,s.id)!=='none');
+  if(!done.length) return '';
+  const allNo = done.length===sites.length && done.every(s=>searchState(item,s.id)==='no');
+  return `<div class="card-search"><span>Buscado:</span>${done.map(s=>`<span title="${esc(s.name)}">${esc(s.emoji)} ${SEARCH_ICON[searchState(item,s.id)]}</span>`).join('')}${allNo?'<span class="none-found">no está en ningún sitio</span>':''}</div>`;
 }
 
 function renderFilters(){
@@ -609,6 +696,8 @@ function renderCards(){
   const genreF=document.getElementById('filterGenre').value;
   const topicF=document.getElementById('filterTopic').value;
   const recF=document.getElementById('filterRecommender').value;
+  const searchF=document.getElementById('filterSearch').value;
+  updateFiltersCount();
 
   let items=db.items.filter(item=>{
     if(currentCategory!=='all'&&item.category!==currentCategory)return false;
@@ -618,6 +707,7 @@ function renderCards(){
     const bookTypeF=document.getElementById('filterBookType').value;
     if(bookTypeF&&item.category==='libros'&&(item.bookType||'libro')!==bookTypeF)return false;
     if(recF&&item.recommender!==recF)return false;
+    if(!passSearchFilter(item,searchF))return false;
     if(search&&!item.title.toLowerCase().includes(search)&&
        !(item.recommender||'').toLowerCase().includes(search)&&
        !(item.genre||'').toLowerCase().includes(search)&&
@@ -652,7 +742,7 @@ function renderCards(){
         <span class="card-status ${item.status}">${item.status==='seen'?'✅ Visto':item.status==='watching'?'▶️ En curso':item.status==='paused'?'⏸️ En pausa':item.status==='abandoned'?'🛑 Abandonado':'⏳ Pendiente'}</span>
       </div>
       <div class="card-meta">
-        <span class="card-tag">${catObj.emoji} ${catObj.label}${item.bookType==='audiolibro'?' 🎧':item.category==='libros'?' 📕':''}</span>
+        <span class="card-tag">${catObj.emoji} ${catObj.label}${item.bookType==='audiolibro'?' 🎧':item.bookType==='autora'?' ✍️ Autora':item.category==='libros'?' 📕':''}</span>
         ${(item.genres||[]).map(g=>`<span class="card-tag genre">🎭 ${esc(g)}</span>`).join('')}
         ${item.recommender?`<span class="card-tag recommender">👤 ${esc(item.recommender)}</span>`:''}
         ${topicsHtml}
@@ -661,6 +751,7 @@ function renderCards(){
       </div>
       ${item.seenDate?`<div class="card-seen-date">📅 Visto el ${fmtDate(item.seenDate)}</div>`:''}
       ${item.note?`<div class="card-note">${esc(item.note)}</div>`:''}
+      ${searchLine(item)}
     </div>`;
   }).join('');
 }
@@ -677,7 +768,7 @@ function buildCategorySelect(selectedId){
   const sel=document.getElementById('fCategory');
   sel.innerHTML=db.categories.map(c=>`<option value="${c.id}" ${c.id===selectedId?'selected':''}>${c.emoji} ${c.label}</option>`).join('');
   toggleBookTypeGroup(selectedId);
-  sel.onchange = function(){ toggleBookTypeGroup(this.value); };
+  sel.onchange = function(){ toggleBookTypeGroup(this.value); renderSearchBody(); };
 }
 function toggleBookTypeGroup(catId){
   document.getElementById('bookTypeGroup').style.display = catId==='libros' ? 'block' : 'none';
@@ -696,6 +787,44 @@ function toggleTopicChip(btn){ btn.classList.toggle('selected'); }
 function getSelectedTopics(){ return [...document.querySelectorAll('#topicsPicker .topic-chip.selected')].map(b=>b.dataset.topic); }
 
 // ══════════════════════════════════════════════
+// FORM: DÓNDE LO HE BUSCADO
+// ══════════════════════════════════════════════
+function buildSearchSection(busquedas){
+  formSearch = JSON.parse(JSON.stringify(busquedas||{}));
+  document.getElementById('searchBody').style.display='none';
+  document.getElementById('searchArrow').textContent='▾';
+  renderSearchBody();
+}
+function toggleSearchFold(){
+  const b=document.getElementById('searchBody');
+  const open=b.style.display==='none';
+  b.style.display=open?'block':'none';
+  document.getElementById('searchArrow').textContent=open?'▴':'▾';
+}
+function renderSearchBody(){
+  const cat=document.getElementById('fCategory').value;
+  const sites=sitesFor(cat);
+  const body=document.getElementById('searchBody');
+  if(!sites.length){
+    body.innerHTML='<p style="font-size:13px;color:var(--text-light);margin-top:10px">No hay sitios para esta categoría. Añádelos en ⚙️ Ajustes → Sitios de búsqueda.</p>';
+  } else {
+    body.innerHTML=sites.map(s=>{
+      const st=formSearch[s.id]?.[0]||'none';
+      const d=formSearch[s.id]?.[1];
+      return `<div class="srch-row"><span class="nm">${esc(s.emoji)} ${esc(s.name)}</span>${d?`<span class="dt">${fmtDate(d)}</span>`:''}
+        <select onchange="setSearchState('${s.id}',this.value)">${['none','no','yes','hold'].map(k=>`<option value="${k}" ${k===st?'selected':''}>${SEARCH_LABEL[k]}</option>`).join('')}</select></div>`;
+    }).join('');
+  }
+  const n=sites.filter(s=>formSearch[s.id]).length;
+  document.getElementById('searchSummary').textContent = n ? `${n} de ${sites.length}` : '';
+}
+function setSearchState(siteId,state){
+  if(state==='none') delete formSearch[siteId];
+  else formSearch[siteId]=[state, (formSearch[siteId]?.[0]===state ? formSearch[siteId][1] : today())];
+  renderSearchBody();
+}
+
+// ══════════════════════════════════════════════
 // MODALS: ITEM
 // ══════════════════════════════════════════════
 function openAddModal(){
@@ -711,6 +840,8 @@ function openAddModal(){
   document.getElementById('sPending').checked=true;
   document.getElementById('fSeenDate').value='';
   document.getElementById('fNote').value='';
+  document.getElementById('bBook').checked=true;
+  buildSearchSection({});
   document.getElementById('seenFields').style.display='none';
   document.getElementById('deleteRow').style.display='none';
   openModal('itemModal');
@@ -727,8 +858,9 @@ function openEditModal(id){
   buildTopicsPicker(item.topics||[]);
   if(item.category==='libros'){
     const bt = item.bookType||'libro';
-    document.getElementById(bt==='audiolibro'?'bAudio':'bBook').checked=true;
+    document.getElementById(bt==='audiolibro'?'bAudio':bt==='autora'?'bAutora':'bBook').checked=true;
   }
+  buildSearchSection(item.busquedas||{});
   document.getElementById('fRecommender').value=item.recommender||'';
   populateRecommenderList();
   document.getElementById('fLink').value=item.link||'';
@@ -757,6 +889,7 @@ function saveItem(){
     status,
     seenDate:status==='seen'?document.getElementById('fSeenDate').value:'',
     note:document.getElementById('fNote').value.trim(),
+    busquedas:JSON.parse(JSON.stringify(formSearch)),
     addedDate:editingId?(db.items.find(i=>i.id===editingId)?.addedDate||today()):today(),
     updatedAt:today(),
   };
@@ -792,6 +925,7 @@ function openSettings(){
   else{div.className='gist-status idle';div.innerHTML='<span class="dot grey"></span>Sin configurar';}
   renderCatManage();
   renderGenreManage();
+  renderSiteManage();
   renderTopicManage();
   openModal('settingsModal');
 }
@@ -889,6 +1023,53 @@ function deleteGenre(i){
 }
 
 // ══════════════════════════════════════════════
+// SITE MANAGEMENT
+// ══════════════════════════════════════════════
+function renderSiteManage(){
+  const el=document.getElementById('siteManageList');
+  el.innerHTML=db.sites.map((s,i)=>`
+    <div class="manage-item" style="flex-wrap:wrap">
+      <span style="flex:1;font-weight:700;font-size:14px">${esc(s.emoji)} ${esc(s.name)}</span>
+      <button class="btn-sm" onclick="editSite(${i})">✏️</button>
+      <button class="btn-sm" onclick="deleteSite(${i})" style="color:#CC3333;border-color:#FFCCCC">🗑️</button>
+      <div class="topics-picker site-cats">${db.categories.map(c=>`<button type="button" class="topic-chip ${(s.cats||[]).includes(c.id)?'selected':''}" onclick="toggleSiteCat(${i},'${c.id}')">${c.emoji} ${esc(c.label)}</button>`).join('')}</div>
+    </div>`).join('') || '<p style="font-size:13px;color:var(--text-light)">Aún no hay sitios.</p>';
+}
+function addSite(){
+  const name=document.getElementById('newSiteLabel').value.trim();
+  if(!name)return;
+  if(db.sites.some(s=>s.name.toLowerCase()===name.toLowerCase())){showToast('⚠️ Ya existe');return;}
+  const emoji=document.getElementById('newSiteEmoji').value.trim()||'🔖';
+  db.sites.push({id:'s'+Date.now().toString(36),emoji,name,cats:db.categories.map(c=>c.id)});
+  document.getElementById('newSiteLabel').value='';
+  document.getElementById('newSiteEmoji').value='';
+  saveLocal(); renderSiteManage(); showToast('✅ Sitio añadido');
+}
+function editSite(i){
+  const s=db.sites[i];
+  const name=prompt('Nombre del sitio:',s.name);
+  if(name===null)return;
+  const emoji=prompt('Emoji:',s.emoji);
+  if(name.trim()) s.name=name.trim();
+  if(emoji&&emoji.trim()) s.emoji=emoji.trim();
+  saveLocal(); renderSiteManage(); renderCards(); showToast('✅ Sitio actualizado');
+}
+function toggleSiteCat(i,catId){
+  const s=db.sites[i];
+  s.cats=s.cats||[];
+  s.cats = s.cats.includes(catId) ? s.cats.filter(x=>x!==catId) : [...s.cats,catId];
+  saveLocal(); renderSiteManage(); renderCards();
+}
+function deleteSite(i){
+  const s=db.sites[i];
+  const affected=db.items.filter(it=>it.busquedas&&it.busquedas[s.id]).length;
+  if(affected>0 && !confirm(`Hay ${affected} ítem(s) con búsquedas apuntadas en "${s.name}". ¿Eliminar igualmente?\n(Se borrarán esas anotaciones)`))return;
+  db.items.forEach(it=>{ if(it.busquedas) delete it.busquedas[s.id]; });
+  db.sites.splice(i,1);
+  saveLocal(); renderSiteManage(); renderCards(); showToast('🗑️ Sitio eliminado');
+}
+
+// ══════════════════════════════════════════════
 // TOPIC MANAGEMENT
 // ══════════════════════════════════════════════
 function renderTopicManage(){
@@ -919,7 +1100,7 @@ function deleteTopic(i){
 // IMPORT / EXPORT
 // ══════════════════════════════════════════════
 function exportData(){
-  const blob=new Blob([JSON.stringify({items:db.items,categories:db.categories,genres:db.genres,topics:db.topics},null,2)],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({items:db.items,categories:db.categories,genres:db.genres,topics:db.topics,sites:db.sites},null,2)],{type:'application/json'});
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
   a.download='patoteca_backup_'+today()+'.json'; a.click();
 }
@@ -937,6 +1118,7 @@ function importData(e){
         if(data.categories) db.categories=data.categories;
         if(data.genres) db.genres=data.genres;
         if(data.topics) db.topics=data.topics;
+        if(data.sites) db.sites=data.sites;
         saveLocal(); renderAll(); showToast(`✅ Importados ${newItems.length} nuevos ítems`);
       }else showToast('❌ Formato incorrecto');
     }catch{showToast('❌ Error al leer');}
@@ -1024,6 +1206,7 @@ function renderStatsContent(seenItems, years){
   html += `<div class="stats-section-title">🎬 Por categoría (vistos)</div><div class="cat-bars">`;
   const catCounts = {};
   seenItems.forEach(i=>{
+    if(i.category==='libros' && i.bookType==='autora') return;
     if(i.category==='libros'){
       const key = i.bookType==='audiolibro' ? 'libros_audio' : 'libros_papel';
       catCounts[key]=(catCounts[key]||0)+1;
@@ -1068,7 +1251,7 @@ function renderStatsContent(seenItems, years){
     html += `</div>`;
 
     if(statsYear){
-      const yearItems = seenItems.filter(i=>i.seenDate.startsWith(statsYear));
+      const yearItems = seenItems.filter(i=>i.seenDate.startsWith(statsYear) && i.bookType!=='autora');
       const monthlyCounts = Array(12).fill(0);
       const monthlyByCategory = Array(12).fill(null).map(()=>({}));
       yearItems.forEach(i=>{
