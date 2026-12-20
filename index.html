@@ -296,6 +296,12 @@
     </select>
   </div>
   <div class="filter-group">
+    <span class="filter-label" id="filterCreatorLabel">Autora / Directora</span>
+    <select class="filter-select" id="filterCreator" onchange="renderCards()">
+      <option value="">Todas</option>
+    </select>
+  </div>
+  <div class="filter-group">
     <span class="filter-label">Búsquedas</span>
     <select class="filter-select" id="filterSearch" onchange="renderCards()">
       <option value="">Todas</option>
@@ -630,7 +636,7 @@ function setSyncStatus(msg){document.getElementById('syncStatus').textContent=ms
 // ══════════════════════════════════════════════
 // RENDER
 // ══════════════════════════════════════════════
-function renderAll(){ renderTabs(); renderCards(); renderFilters(); }
+function renderAll(){ renderTabs(); renderFilters(); renderCards(); }
 let formSearch = {};
 
 function renderTabs(){
@@ -647,11 +653,11 @@ function toggleFilters(){
   p.style.display = p.style.display==='none' ? 'flex' : 'none';
 }
 function clearFilters(){
-  ['filterStatus','filterGenre','filterTopic','filterBookType','filterRecommender','filterSearch'].forEach(id=>{ document.getElementById(id).value=''; });
+  ['filterStatus','filterGenre','filterTopic','filterBookType','filterRecommender','filterCreator','filterSearch'].forEach(id=>{ document.getElementById(id).value=''; });
   renderCards();
 }
 function updateFiltersCount(){
-  const ids=['filterStatus','filterGenre','filterTopic','filterRecommender','filterSearch'];
+  const ids=['filterStatus','filterGenre','filterTopic','filterRecommender','filterCreator','filterSearch'];
   if(currentCategory==='libros') ids.push('filterBookType');
   const n=ids.filter(id=>document.getElementById(id).value).length;
   const b=document.getElementById('filtersBtn');
@@ -689,6 +695,12 @@ function renderFilters(){
   const tVal=tSel.value;
   tSel.innerHTML='<option value="">Todos</option>'+db.topics.map(t=>`<option ${t===tVal?'selected':''}>${t}</option>`).join('');
   // Recommender filter
+  const cSel=document.getElementById('filterCreator');
+  const cVal=cSel.value;
+  const inCat=db.items.filter(i=>currentCategory==='all'||i.category===currentCategory);
+  const creators=[...new Set(inCat.map(i=>i.creator).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
+  cSel.innerHTML='<option value="">Todas</option>'+creators.map(n=>`<option value="${esc(n)}" ${n===cVal?'selected':''}>${esc(n)}</option>`).join('');
+  document.getElementById('filterCreatorLabel').textContent = currentCategory==='all' ? 'Autora / Directora' : (AUTHOR_CATS.includes(currentCategory) ? 'Autora' : 'Directora');
   const rSel=document.getElementById('filterRecommender');
   const rVal=rSel.value;
   const names=[...new Set(db.items.map(i=>i.recommender).filter(Boolean))].sort();
@@ -703,6 +715,7 @@ function renderCards(){
   const topicF=document.getElementById('filterTopic').value;
   const recF=document.getElementById('filterRecommender').value;
   const searchF=document.getElementById('filterSearch').value;
+  const creatorF=document.getElementById('filterCreator').value;
   updateFiltersCount();
 
   let items=db.items.filter(item=>{
@@ -713,6 +726,7 @@ function renderCards(){
     const bookTypeF=document.getElementById('filterBookType').value;
     if(bookTypeF&&item.category==='libros'&&(item.bookType||'libro')!==bookTypeF)return false;
     if(recF&&item.recommender!==recF)return false;
+    if(creatorF&&item.creator!==creatorF)return false;
     if(!passSearchFilter(item,searchF))return false;
     if(search&&!item.title.toLowerCase().includes(search)&&
        !(item.recommender||'').toLowerCase().includes(search)&&
