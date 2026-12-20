@@ -82,6 +82,7 @@
   .card-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
   .card-tag{font-size:12px;font-weight:700;padding:3px 10px;border-radius:20px;background:var(--orange-pale);color:var(--orange-dark);border:1px solid var(--orange-mid)}
   .card-tag.genre{background:#FFF0E0;color:var(--orange-darker)}
+  .card-tag.creator{background:#FFF3E6;color:var(--orange-darker);border-color:var(--orange-mid)}
   .card-tag.recommender{background:#E8F4FF;color:#1A4A7A;border-color:#B3D4F0}
   .card-tag.topic{border-radius:20px;font-size:11px;font-weight:800;padding:2px 8px}
   .topic-Lésbicas{background:#FFE8F5;color:#8B005A;border:1px solid #F4B8DC}
@@ -285,7 +286,7 @@
       <option value="">Todos</option>
       <option value="libro">📕 Libro</option>
       <option value="audiolibro">🎧 Audiolibro</option>
-      <option value="autora">✍️ Autora</option>
+      <option value="autora">✍️ Solo autora</option>
     </select>
   </div>
   <div class="filter-group">
@@ -332,6 +333,11 @@
       <label>Título *</label>
       <input type="text" id="fTitle" placeholder="Nombre de la peli, serie, libro…"/>
     </div>
+    <div class="form-group">
+      <label id="fCreatorLabel">Directora</label>
+      <input type="text" id="fCreator" placeholder="Opcional" list="creatorList" autocomplete="off"/>
+      <datalist id="creatorList"></datalist>
+    </div>
     <div class="form-row">
       <div class="form-group">
         <label>Categoría *</label>
@@ -361,7 +367,7 @@
         <input type="radio" name="fBookType" id="bAudio" value="audiolibro"/>
         <label for="bAudio" class="watching-lbl">🎧 Audiolibro</label>
         <input type="radio" name="fBookType" id="bAutora" value="autora"/>
-        <label for="bAutora" class="paused-lbl">✍️ Autora</label>
+        <label for="bAutora" class="paused-lbl">✍️ Solo autora</label>
       </div>
     </div>
     <div class="form-group">
@@ -710,6 +716,7 @@ function renderCards(){
     if(!passSearchFilter(item,searchF))return false;
     if(search&&!item.title.toLowerCase().includes(search)&&
        !(item.recommender||'').toLowerCase().includes(search)&&
+       !(item.creator||'').toLowerCase().includes(search)&&
        !(item.genre||'').toLowerCase().includes(search)&&
        !(item.note||'').toLowerCase().includes(search)&&
        !(item.topics||[]).join(' ').toLowerCase().includes(search))return false;
@@ -742,8 +749,9 @@ function renderCards(){
         <span class="card-status ${item.status}">${item.status==='seen'?'✅ Visto':item.status==='watching'?'▶️ En curso':item.status==='paused'?'⏸️ En pausa':item.status==='abandoned'?'🛑 Abandonado':'⏳ Pendiente'}</span>
       </div>
       <div class="card-meta">
-        <span class="card-tag">${catObj.emoji} ${catObj.label}${item.bookType==='audiolibro'?' 🎧':item.bookType==='autora'?' ✍️ Autora':item.category==='libros'?' 📕':''}</span>
+        <span class="card-tag">${catObj.emoji} ${catObj.label}${item.bookType==='audiolibro'?' 🎧':item.bookType==='autora'?' ✍️ Solo autora':item.category==='libros'?' 📕':''}</span>
         ${(item.genres||[]).map(g=>`<span class="card-tag genre">🎭 ${esc(g)}</span>`).join('')}
+        ${item.creator?`<span class="card-tag creator">${AUTHOR_CATS.includes(item.category)?'✍️':'🎬'} ${esc(item.creator)}</span>`:''}
         ${item.recommender?`<span class="card-tag recommender">👤 ${esc(item.recommender)}</span>`:''}
         ${topicsHtml}
         ${item.link?`<a class="card-link" href="${esc(item.link)}" target="_blank" onclick="event.stopPropagation()">🔗 Ver más</a>`:''}
@@ -759,7 +767,14 @@ function renderCards(){
 // ══════════════════════════════════════════════
 // CATEGORY FORM SELECT
 // ══════════════════════════════════════════════
+const AUTHOR_CATS = ['libros','comics'];
+function updateCreatorLabel(catId){
+  const isAuthor = AUTHOR_CATS.includes(catId);
+  document.getElementById('fCreatorLabel').textContent = isAuthor ? 'Autora' : 'Directora';
+}
 function populateRecommenderList(){
+  const cn=[...new Set(db.items.map(i=>i.creator).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
+  document.getElementById('creatorList').innerHTML=cn.map(n=>`<option value="${esc(n)}">`).join('');
   const names = [...new Set(db.items.map(i=>i.recommender).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
   const dl = document.getElementById('recommenderList');
   dl.innerHTML = names.map(n=>`<option value="${n}">`).join('');
@@ -768,7 +783,8 @@ function buildCategorySelect(selectedId){
   const sel=document.getElementById('fCategory');
   sel.innerHTML=db.categories.map(c=>`<option value="${c.id}" ${c.id===selectedId?'selected':''}>${c.emoji} ${c.label}</option>`).join('');
   toggleBookTypeGroup(selectedId);
-  sel.onchange = function(){ toggleBookTypeGroup(this.value); renderSearchBody(); };
+  updateCreatorLabel(selectedId);
+  sel.onchange = function(){ toggleBookTypeGroup(this.value); updateCreatorLabel(this.value); renderSearchBody(); };
 }
 function toggleBookTypeGroup(catId){
   document.getElementById('bookTypeGroup').style.display = catId==='libros' ? 'block' : 'none';
@@ -835,6 +851,7 @@ function openAddModal(){
   buildGenrePicker([]);
   buildTopicsPicker([]);
   document.getElementById('fRecommender').value='';
+  document.getElementById('fCreator').value='';
   populateRecommenderList();
   document.getElementById('fLink').value='';
   document.getElementById('sPending').checked=true;
@@ -862,6 +879,7 @@ function openEditModal(id){
   }
   buildSearchSection(item.busquedas||{});
   document.getElementById('fRecommender').value=item.recommender||'';
+  document.getElementById('fCreator').value=item.creator||'';
   populateRecommenderList();
   document.getElementById('fLink').value=item.link||'';
   document.getElementById(item.status==='seen'?'sSeen':'sPending').checked=true;
@@ -881,6 +899,7 @@ function saveItem(){
     category:document.getElementById('fCategory').value,
     genres:getSelectedGenres(),
     recommender:document.getElementById('fRecommender').value.trim(),
+    creator:document.getElementById('fCreator').value.trim(),
     link:document.getElementById('fLink').value.trim(),
     topics:getSelectedTopics(),
     bookType: document.getElementById('fCategory').value==='libros'
